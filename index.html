@@ -37,17 +37,33 @@ const DEF={};
 "Stone World Scientist,Wind Spirit Mage,Phantom Knight,Pure-White Devil,White Hawk,Devil’s Footprints,Silver Princess",
 "Masked Flame Swordswoman,Lion of Pride,Shield Hero,Golden Gangstar,Ashen Knight Commander,Tempest Slime,Sorcerer King,Anti-Magic Swordsman,Black Swordsman,Hero Hunter,Cursed King,Hairpin Healer,White Wolf,Dragon Saint,Thorn Mage,Crimson Hound"].forEach((g,i)=>g.split(",").forEach(n=>DEF[n]=TIERS[i]));
 const BASE=D.flatMap((g,r)=>g.split(",").map(x=>{const [n,c]=x.split(":");DEF[n]=DEF[n]||["S","S","B","B","C","D"][r];return[n,r,c[0],c[1]]}));
+const swordName="Checkered Swordsman", swordAlias="Checkered Swordman";
 let S={},tab="Heróis",sel=null,q="",fc="",fr="";
 try{S=JSON.parse(localStorage.getItem("apl-wiki"))||{}}catch(e){}
-const fix=()=>{S.tier=S.tier||{};S.notes=S.notes||{};S.extra=S.extra||[];S.img=S.img||{}};fix();
+const fix=()=>{
+ S.tier=S.tier||{};S.notes=S.notes||{};S.extra=S.extra||[];S.img=S.img||{};
+ if(S.img[swordAlias]&&!S.img[swordName])S.img[swordName]=S.img[swordAlias];
+ delete S.img[swordAlias];
+};fix();
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const save=()=>{try{localStorage.setItem("apl-wiki",JSON.stringify(S))}catch(e){alert("Não consegui salvar. Exporte um backup.")}};
 const L=()=>BASE.concat(S.extra.filter(n=>!BASE.some(h=>h[0]==n)).map(n=>[n,5,"?","?"]));
 const extra=h=>h[2]=="?"&&S.extra.includes(h[0]);
 const tierOf=n=>S.tier[n]||DEF[n]||"Sem tier";
 const EXTS=["png","webp","jpg","jpeg"];
-function picErr(el){const step=+el.dataset.s+1;if(step<EXTS.length){el.dataset.s=step;el.src="img/"+encodeURIComponent(el.dataset.n)+"."+EXTS[step];return}const d=document.createElement("div");d.className="ph";d.textContent=el.dataset.e;el.replaceWith(d)}
-const pic=h=>{const e=CL[h[2]][1];if(S.img[h[0]])return `<img class="ph" alt="${esc(h[0])}" src="${esc(S.img[h[0]])}" data-n="${esc(h[0])}" data-e="${e}" data-s="-1" onerror="picErr(this)">`;return `<img class="ph" alt="${esc(h[0])}" src="img/${encodeURIComponent(h[0])}.${EXTS[0]}" data-n="${esc(h[0])}" data-e="${e}" data-s="0" onerror="picErr(this)">`};
+// Compatibilidade com a grafia usada no backup e nos arquivos já baixados.
+const imageNames=n=>n===swordName?[n,swordAlias]:[n];
+const pathsFor=n=>EXTS.flatMap(ext=>imageNames(n).map(name=>"img/"+encodeURIComponent(name)+"."+ext));
+function picErr(el){
+ const step=Number(el.dataset.s)+1, paths=pathsFor(el.dataset.n);
+ if(step<paths.length){el.dataset.s=step;el.src=paths[step];return}
+ const d=document.createElement("div");d.className="ph";d.textContent=el.dataset.e;el.replaceWith(d)
+}
+const pic=h=>{
+ const n=h[0],e=CL[h[2]][1],custom=S.img[n];
+ const src=custom||pathsFor(n)[0];
+ return `<img class="ph" alt="${esc(n)}" src="${esc(src)}" data-n="${esc(n)}" data-e="${e}" data-s="${custom?-1:0}" onerror="picErr(this)">`
+};
 const fmt=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:4}),num=id=>Math.max(0,+$(id).value||0);
 const LUCK={Normal:[100,1,[.0001,.002,.02,5,15,79.98]],Gold:[1500,15,[.0002,.015,.15,9.85,30,59.98]],Diamond:[7500,75,[.0005,.05,.5,19.5,35,44.95]]};
 function go(t){tab=t;sel=null;draw()}
@@ -64,7 +80,7 @@ Guia:()=>`<section><h2>Time</h2><p>4 vagas: tanque e lutador na frente; dano de 
 Backup:()=>`<section><p>Fotos, notas e tier list ficam neste navegador.</p><button onclick="exp()">Exportar backup</button> Importar: <input type="file" accept=".json" onchange="imp(this)"></section>`};
 function list(){const r=L().map((h,i)=>[h,i]).filter(([h])=>h[0].toLowerCase().includes(q.toLowerCase())&&(!fc||h[2]==fc)&&(fr===""||(h[1]==fr&&!extra(h))));
  $("qt0").textContent=r.length+" heróis. Clique em um para pôr foto e anotar.";
- $("list").innerHTML=r.map(([h,i])=>`<div class="c" style="border-color:${COR[h[1]]}" onclick="abrir(${i})">${pic(h)}<b>${esc(h[0])}</b><br><span style="color:${COR[h[1]]}">${extra(h)?"Novo":RAR[h[1]]}</span><br>${CL[h[2]][1]} ${CL[h[2]][0]}<br>${EL[h[3]]||""}<br>Tier ${tierOf(h[0])}</div>`).join("")}
+ $("list").innerHTML=r.map(([h,i])=>`<div class="c" style="border-color:${COR[h[1]]}" onclick="abrir(${i})">${pic(h)}<b>${esc(h[0])}</b><br><span style="color:${COR[h[1]]}">${extra(h)?"Novo":RAR[h[1]]}</span><br>${CL[h[2]][1]} ${CL[h[2]][0]}<br>${EL[h[3]]||""}<br>Tier ${esc(tierOf(h[0]))}</div>`).join("")}
 function salvarUrl(i){const u=$("furl").value.trim(),n=L()[i][0];if(!u)return;S.img[n]=u;save();abrir(i);draw()}
 function limparFoto(i){delete S.img[L()[i][0]];save();abrir(i);draw()}
 function abrir(i){const h=L()[i],cur=S.img[h[0]]||"",isUrl=cur&&!/^data:/.test(cur);$("dlg").innerHTML=`<h2>${esc(h[0])}</h2>${pic(h)}<p><a style="color:var(--a)" target="_blank" rel="noopener" href="https://anime-pixel-legends.fandom.com/wiki/Special:Search?query=${encodeURIComponent(h[0])}">Ver este herói na Fandom</a></p><p>Upload de arquivo: <input type="file" accept="image/*" onchange="foto(${i},this)"></p><p>Ou URL direta: <input id="furl" style="width:65%" placeholder="https://... (opcional)" value="${isUrl?esc(cur):""}"><button onclick="salvarUrl(${i})">Salvar URL</button>${cur?` <button onclick="limparFoto(${i})">Remover foto</button>`:""}</p><p style="font-size:12px;opacity:.75">Pasta local automática: <code>img/${esc(h[0])}.png</code> (.webp, .jpg ou .jpeg)</p><textarea rows="5" placeholder="Suas anotações" onchange="S.notes[L()[${i}][0]]=this.value;save()">${esc(S.notes[h[0]]||"")}</textarea><p><button onclick="$('dlg').close();draw()">Fechar</button></p>`;if(!$("dlg").open)$("dlg").showModal()}
@@ -103,13 +119,13 @@ draw=function(){$("nav").innerHTML=PAGS.map(t=>`<button class="${t==tab?"on":""}
 V["Início"]=()=>{const all=L(),top=all.map((h,i)=>[h,i]).filter(([h])=>["S+","S"].includes(tierOf(h[0]))),d=top.length?top[Math.floor(Date.now()/864e5)%top.length]:[all[0],0],h=d[0];
  return `<div class="banner"><h2>Sua central de Anime Pixel Legends</h2><p>Heróis, ranking, times e cálculos em um só lugar.</p><button onclick="go('Meu time')">Montar meu time</button><button onclick="go('Tier list')">Ver a tier list</button></div>
  <div class="grid" style="margin-top:12px">${RAR.map((r,i)=>`<div class="c" style="border-color:${COR[i]}" onclick="fr=${i};fc=q='';go('Heróis')"><div class="stat" style="color:${COR[i]}">${BASE.filter(x=>x[1]==i).length}</div>${r}</div>`).join("")}</div>
- <section><h2>Destaque do dia</h2><div class="c" style="max-width:180px;border-color:${COR[h[1]]}" onclick="abrir(${d[1]})">${pic(h)}<b>${esc(h[0])}</b><br>${CL[h[2]][0]}, tier ${tierOf(h[0])}</div></section>`};
+ <section><h2>Destaque do dia</h2><div class="c" style="max-width:180px;border-color:${COR[h[1]]}" onclick="abrir(${d[1]})">${pic(h)}<b>${esc(h[0])}</b><br>${CL[h[2]][0]}, tier ${esc(tierOf(h[0]))}</div></section>`};
 const VAGAS=["Frente esquerda","Frente direita","Trás esquerda","Trás direita"];
 V["Meu time"]=()=>{S.team=S.team||["","","",""];const all=L(),t=S.team.map(n=>all.find(h=>h[0]==n)),on=t.filter(Boolean),has=c=>on.some(h=>c.includes(h[2]));
  const tips=[];if(!has("T"))tips.push("Falta um tanque para segurar os golpes.");if(!has("HS"))tips.push("Falta um curandeiro ou suporte.");if(!has("FR"))tips.push("Falta um herói de dano.");
- t.forEach((h,i)=>{if(h&&i<2&&"RHS".includes(h[2]))tips.push(h[0]+" costuma render mais atrás.");if(h&&i>1&&"FT".includes(h[2]))tips.push(h[0]+" costuma render mais na frente.")});
+ t.forEach((h,i)=>{if(h&&i<2&&"RHS".includes(h[2]))tips.push(esc(h[0])+" costuma render mais atrás.");if(h&&i>1&&"FT".includes(h[2]))tips.push(esc(h[0])+" costuma render mais na frente.")});
  const vence={F:"Natureza",N:"Água",W:"Fogo",L:"Trevas",D:"Luz"},fortes=[...new Set(on.map(h=>vence[h[3]]).filter(Boolean))];
- return `<div class="grid">${VAGAS.map((v,i)=>`<section><h3>${v}</h3>${t[i]?pic(t[i])+"<p>"+CL[t[i][2]][0]+" "+(EL[t[i][3]]||"")+"<br>Tier "+tierOf(t[i][0])+"</p>":'<div class="ph">➕</div>'}<select onchange="vaga(${i},this.value)"><option value="">Vazio</option>${all.map(h=>h[0]).sort().map(n=>`<option ${n==S.team[i]?"selected":""}>${esc(n)}</option>`).join("")}</select></section>`).join("")}</div>
+ return `<div class="grid">${VAGAS.map((v,i)=>`<section><h3>${v}</h3>${t[i]?pic(t[i])+"<p>"+CL[t[i][2]][0]+" "+(EL[t[i][3]]||"")+"<br>Tier "+esc(tierOf(t[i][0]))+"</p>":'<div class="ph">➕</div>'}<select onchange="vaga(${i},this.value)"><option value="">Vazio</option>${all.map(h=>h[0]).sort().map(n=>`<option ${n==S.team[i]?"selected":""}>${esc(n)}</option>`).join("")}</select></section>`).join("")}</div>
  <section><h2>Análise do time</h2><p>${on.length?(tips.join("<br>")||"Time equilibrado: proteção, dano e sustentação."):"Escolha os heróis nas 4 vagas."}</p><p>Vantagem de elemento contra: ${fortes.join(", ")||"nenhum ainda"}.</p></section>`};
 function vaga(i,n){if(n)S.team=S.team.map(x=>x==n?"":x);S.team[i]=n;save();draw()}
 const cv=$("bg").getContext("2d"),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -120,7 +136,7 @@ const vh=V["Heróis"];
 V["Heróis"]=()=>`<section><h3>Fotos dos heróis</h3><p><strong>Mais leve (recomendado):</strong> crie uma pasta <code>img</code> ao lado deste HTML com arquivos nomeados como o herói (ex.: <code>img/Soul King.png</code>, .webp ou .jpg) — a wiki carrega sozinha.</p><p><strong>Ou envie em lote aqui:</strong> selecione várias imagens de uma vez (salvas no navegador).</p><input type="file" accept="image/*" multiple onchange="lote(this.files)"><p id="res"></p></section>`+vh();
 const limpa=n=>n.toLowerCase().replace(/\.[a-z0-9]+$/,"").replace(/[^a-z0-9]/g,"");
 function mini(f){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=c.height=128;const k=Math.min(128/i.width,128/i.height),w=i.width*k,h=i.height*k;c.getContext("2d").drawImage(i,(128-w)/2,(128-h)/2,w,h);URL.revokeObjectURL(i.src);ok(c.toDataURL("image/webp",.9))};i.onerror=no;i.src=URL.createObjectURL(f)})}
-async function lote(fs){let n=0;const fora=[];for(const f of [...fs]){const h=L().find(x=>limpa(x[0])==limpa(f.name.replace(/\.[^.]+$/,"")));if(!h){fora.push(f.name);continue}try{S.img[h[0]]=await mini(f);n++}catch(e){fora.push(f.name)}}save();draw();$("res").textContent=n+" fotos adicionadas."+(fora.length?" Sem herói correspondente: "+fora.join(", "):"")}
+async function lote(fs){let n=0;const fora=[];for(const f of [...fs]){const h=L().find(x=>imageNames(x[0]).some(name=>limpa(name)===limpa(f.name)));if(!h){fora.push(f.name);continue}try{S.img[h[0]]=await mini(f);n++}catch(e){fora.push(f.name)}}save();draw();$("res").textContent=n+" fotos adicionadas."+(fora.length?" Sem herói correspondente: "+fora.join(", "):"")}
 tab="Início";draw();
 </script>
 <style>
